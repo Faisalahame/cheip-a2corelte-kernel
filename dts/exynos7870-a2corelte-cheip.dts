@@ -1,0 +1,17 @@
+// SPDX-License-Identifier: (GPL-2.0-only OR BSD-3-Clause)
+// Upstream A2 Core tree, plus: USB starts in device mode (USB networking for debugging)
+#include "exynos7870-a2corelte.dts"
+
+&{/soc@0/usb@13600000/usb@0} {
+	role-switch-default-mode = "peripheral";
+};
+
+/* what Samsung's bootloader tooling reads from the stock tree */
+/ {
+	model_info-chip = <0x1ebe>;
+	model_info-platform = "android";
+	model_info-subtype = "samsung";
+	model_info-hw_rev = <0x00>;
+	model_info-hw_rev_end = <0xff>;
+	cheip,variant = "safe";
+};

@@ -1,0 +1,33 @@
+// SPDX-License-Identifier: (GPL-2.0-only OR BSD-3-Clause)
+// EXPERIMENTAL: describe the panel/touch (TDDI) power wiring found in the stock
+// SM-A260G device tree: reset gpd3-4, +bias gpd1-4, -bias gpc7-4, 1.8 V on LDO30.
+#include "exynos7870-a2corelte-cheip.dts"
+
+/ {
+	vdd_panel_vsp: regulator-panel-vsp {
+		compatible = "regulator-fixed";
+		regulator-name = "panel_vsp";
+		gpio = <&gpd1 4 GPIO_ACTIVE_HIGH>;
+		enable-active-high;
+		regulator-boot-on;
+	};
+
+	vdd_panel_vsn: regulator-panel-vsn {
+		compatible = "regulator-fixed";
+		regulator-name = "panel_vsn";
+		gpio = <&gpc7 4 GPIO_ACTIVE_HIGH>;
+		enable-active-high;
+		regulator-boot-on;
+	};
+};
+
+&{/soc@0/dsi@14800000/panel@0} {
+	reset-gpios = <&gpd3 4 GPIO_ACTIVE_LOW>;
+	vio-supply = <&vdd_ldo30>;
+	vsp-supply = <&vdd_panel_vsp>;
+	vsn-supply = <&vdd_panel_vsn>;
+};
+
+/ {
+	cheip,variant = "touchtest";
+};
