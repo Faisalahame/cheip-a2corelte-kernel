@@ -1,0 +1,51 @@
+name: build-cheip-a2corelte-kernel
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Linux version (kernel.org)"
+        default: "7.3.8"
+      dts:
+        description: "Device tree variant (file name in dts/ without .dts)"
+        default: "exynos7870-a2corelte-cheip"
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc-aarch64-linux-gnu bc bison flex libssl-dev libelf-dev device-tree-compiler xz-utils python3
+      - name: Download Linux ${{ inputs.version }}
+        run: |
+          V=${{ inputs.version }}
+          curl -fsSL -o linux.tar.xz "https://cdn.kernel.org/pub/linux/kernel/v${V%%.*}.x/linux-$V.tar.xz"
+          tar xf linux.tar.xz && mv linux-$V linux
+      - name: Apply patches
+        run: |
+          cd linux
+          for p in ../patches/*.patch; do [ -e "$p" ] || continue; echo "== $p"; patch -p1 < "$p"; done
+      - name: Configure
+        run: |
+          cd linux
+          cp ../dts/*.dts arch/arm64/boot/dts/exynos/
+          for f in ../dts/*.dts; do b=$(basename $f .dts); grep -q "$b.dtb" arch/arm64/boot/dts/exynos/Makefile || echo "dtb-\$(CONFIG_ARCH_EXYNOS) += $b.dtb" >> arch/arm64/boot/dts/exynos/Makefile; done
+          cp ../a2corelte.config .config
+          make ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- olddefconfig
+          for o in CONFIG_DRM_PANEL_SYNAPTICS_TDDI CONFIG_RMI4_I2C CONFIG_DRM_EXYNOS_DSI CONFIG_ARCH_EXYNOS; do grep -q "^$o=y" .config || { echo "MISSING $o"; exit 1; }; done
+      - name: Build
+        run: |
+          cd linux
+          make -j$(nproc) ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- Image ${{ inputs.dts }}.dtb
+      - name: Collect
+        run: |
+          mkdir out
+          cp linux/arch/arm64/boot/Image out/
+          cp linux/arch/arm64/boot/dts/exynos/${{ inputs.dts }}.dtb out/
+          cp linux/.config out/config-used
+          sha256sum out/* > out/SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cheip-a2corelte-${{ inputs.version }}-${{ inputs.dts }}
+          path: out/
